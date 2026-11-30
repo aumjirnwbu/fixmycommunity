@@ -1,0 +1,10 @@
+{
+  "description": "A civic platform where residents report and track community issues while staff resolve requests and administrators manage services, users, and performance.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

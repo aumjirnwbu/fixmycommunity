@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  CITIZEN
+  STAFF
+  ADMIN
+}
+
+enum IssueStatus {
+  PENDING
+  UNDER_REVIEW
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id           String         @id @default(cuid())
+  fullName     String
+  email        String         @unique
+  phone        String?
+  passwordHash String
+  role         UserRole       @default(CITIZEN)
+  isActive     Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  reported     Issue[]        @relation("ReporterIssues")
+  assigned     Issue[]        @relation("AssignedIssues")
+  notifications Notification[]
+  activities   ActivityLog[]
+  workUpdates  WorkUpdate[]
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  issues      Issue[]
+}
+
+model Issue {
+  id          String       @id @default(cuid())
+  referenceNo String       @unique
+  title       String
+  description String
+  location    String
+  address     String?
+  status      IssueStatus  @default(PENDING)
+  priority    Priority     @default(MEDIUM)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  reporterId  String
+  reporter    User         @relation("ReporterIssues", fields: [reporterId], references: [id])
+  assigneeId  String?
+  assignee    User?        @relation("AssignedIssues", fields: [assigneeId], references: [id])
+  categoryId  String
+  category    Category     @relation(fields: [categoryId], references: [id])
+  images      IssueImage[]
+  updates     WorkUpdate[]
+  notifications Notification[]
+  @@index([status, createdAt])
+  @@index([reporterId])
+  @@index([assigneeId])
+}
+
+model IssueImage {
+  id        String   @id @default(cuid())
+  url       String
+  issueId   String
+  issue     Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model WorkUpdate {
+  id        String   @id @default(cuid())
+  note      String
+  status    IssueStatus?
+  createdAt DateTime @default(now())
+  issueId   String
+  issue     Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  issueId   String?
+  issue     Issue?   @relation(fields: [issueId], references: [id], onDelete: SetNull)
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  action    String
+  entity    String
+  entityId  String?
+  details   String?
+  createdAt DateTime @default(now())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
