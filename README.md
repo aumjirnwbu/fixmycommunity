@@ -1,116 +1,201 @@
 # FixMyCommunity
 
-โปรเจกต์รวม Frontend (React + Vite) และ Backend (Express + Prisma) สำหรับ deploy เป็น Vercel project เดียว โดยใช้ Supabase/PostgreSQL เป็นฐานข้อมูล
+FixMyCommunity เป็นระบบรายงานและติดตามปัญหาของชุมชนแบบ Full-stack รองรับการแจ้งปัญหา แนบรูปภาพ จัดหมวดหมู่ มอบหมายงาน อัปเดตสถานะ และดูสถิติผ่านแดชบอร์ด
 
-## โครงสร้าง
+Frontend และ Backend ถูกออกแบบให้ deploy รวมกันบน Vercel โดยใช้ Supabase/PostgreSQL เป็นฐานข้อมูลและจัดเก็บรูปภาพ
 
-- `frontend/` — React + TypeScript + Vite
-- `backend/` — Express + Prisma + Supabase
+## คุณสมบัติ
 
-## สิ่งที่ต้องเตรียม
+- สมัครสมาชิก เข้าสู่ระบบ และจัดการบัญชีผู้ใช้
+- Citizen รายงานปัญหา แนบรูปภาพ และติดตามสถานะ
+- Staff ตรวจสอบและอัปเดตสถานะรายงาน
+- Admin จัดการผู้ใช้ หมวดหมู่ รายงาน และสถิติ
+- ระบบแจ้งเตือนและบันทึกกิจกรรม
+- Health check API สำหรับตรวจสอบบริการ
+- ใช้ Supabase Storage สำหรับอัปโหลดรูปภาพจากเบราว์เซอร์
 
-1. Node.js 20.19+ (แนะนำ Node.js 20 LTS รุ่นล่าสุด)
-2. ค่าเชื่อมต่อ Supabase/PostgreSQL และ JWT secret สำหรับ Backend
+## เทคโนโลยี
 
-## ตั้งค่า Backend
+| ส่วน | เทคโนโลยี |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite 8, Tailwind CSS |
+| Backend | Express 5, TypeScript, Prisma 6 |
+| Database | PostgreSQL ผ่าน Supabase |
+| Storage | Supabase Storage |
+| Authentication | JWT และ bcrypt |
+| Deployment | Vercel |
 
-1. เปิด Terminal ที่โฟลเดอร์ `backend`
-2. ติดตั้งแพ็กเกจ:
+## โครงสร้างโปรเจกต์
 
-   ```bash
-   npm install
-   ```
+```text
+FixMyCommunity_Full_Project/
+├── frontend/               # React + Vite application
+├── backend/                # Express API และ Prisma
+│   ├── prisma/schema.prisma
+│   └── prisma/seed.ts
+├── api/index.ts            # Vercel serverless entry point
+├── vercel.json             # Build และ routing configuration
+└── README.md
+```
 
-3. คัดลอก `backend/.env.example` เป็น `backend/.env` แล้วใส่ค่าจริง:
-   - `DATABASE_URL`
-   - `DIRECT_URL`
-   - `JWT_SECRET`
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `PORT=4000`
-   - `FRONTEND_URL=http://localhost:5173`
+## ความต้องการของระบบ
 
-4. สร้าง Prisma Client และเตรียมฐานข้อมูล:
+- Node.js 20.19 หรือใหม่กว่า
+- npm
+- Supabase project ที่มี PostgreSQL database และ Storage bucket
 
-   ```bash
-   npm run db:generate
-   npm run db:migrate
-   npm run db:seed
-   ```
+## ตั้งค่าฐานข้อมูลและ Storage
 
-   คำสั่ง seed ปกติจะสร้าง/อัปเดตเฉพาะหมวดหมู่ ไม่สร้างบัญชีหรือรายงานตัวอย่าง หากต้องการข้อมูลตัวอย่างสำหรับพัฒนาในเครื่อง ให้ตั้ง `SEED_DEMO_DATA=true` ก่อนรันคำสั่ง (ใช้ได้เฉพาะเมื่อ `NODE_ENV` ไม่ใช่ `production`):
+1. สร้าง Supabase project
+2. คัดลอก PostgreSQL connection string แบบ pooled ไปตั้งเป็น `DATABASE_URL`
+3. คัดลอก direct connection string ไปตั้งเป็น `DIRECT_URL` สำหรับ migration
+4. ไปที่ **Storage** สร้าง bucket ชื่อ `issue-images`
+5. เปิด Public bucket และกำหนด policy ตามที่ระบบใช้งาน
+6. ตั้งค่าไฟล์และให้จำกัดรูปภาพขนาดไม่เกิน 5 MB
 
-   ```powershell
-   $env:SEED_DEMO_DATA = "true"; npm run db:seed
-   ```
+## รันในเครื่อง
 
-   ```bash
-   SEED_DEMO_DATA=true npm run db:seed
-   ```
+### 1. ติดตั้ง Backend
 
-5. เปิด Backend:
+```powershell
+cd backend
+npm install
+```
 
-   ```bash
-   npm run dev
-   ```
+สร้างไฟล์ `backend/.env`:
 
-Backend จะทำงานที่ `http://localhost:4000` และ Health Check ที่ `http://localhost:4000/api/health`
+```env
+DATABASE_URL="postgresql://..."
+DIRECT_URL="postgresql://..."
+JWT_SECRET="replace-with-a-long-random-secret"
+SUPABASE_URL="https://<project-ref>.supabase.co"
+SUPABASE_SECRET_KEY="<server-secret-key>"
+PORT=4000
+FRONTEND_URL=http://localhost:5173
+```
 
-## ตั้งค่า Frontend
+`SUPABASE_SECRET_KEY` เป็น key ฝั่ง server เท่านั้น ห้ามใช้ใน Frontend และห้าม commit ค่าจริง
 
-1. เปิด Terminal อีกหน้าต่างที่โฟลเดอร์ `frontend`
-2. ติดตั้งแพ็กเกจ:
+### 2. เตรียม Prisma และฐานข้อมูล
 
-   ```bash
-   npm install
-   ```
+```powershell
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+```
 
-3. ตรวจสอบ `frontend/.env` ให้มี:
+คำสั่ง seed จะสร้างหมวดหมู่มาตรฐานเสมอ แต่จะไม่สร้างบัญชีหรือรายงานตัวอย่างถ้าไม่ได้ตั้ง `SEED_DEMO_DATA=true`
 
-   ```env
-   VITE_API_URL=http://localhost:4000/api
-   ```
+เพื่อสร้างข้อมูลตัวอย่าง:
 
-4. เปิด Frontend:
+```powershell
+$env:NODE_ENV = "development"
+$env:SEED_DEMO_DATA = "true"
+npm run db:seed
+```
 
-   ```bash
-   npm run dev
-   ```
+บน macOS หรือ Linux ใช้:
 
-เปิดเว็บตาม URL ที่ Vite แสดง (ค่าเริ่มต้น `http://localhost:5173`)
+```bash
+NODE_ENV=development SEED_DEMO_DATA=true npm run db:seed
+```
 
-## หมายเหตุ
+### 3. เปิด Backend
 
-- ไม่ได้ใส่ไฟล์ `.env` ที่มีรหัสผ่านหรือ Secret จริงมาใน ZIP เพื่อความปลอดภัย
-- ต้องตั้งค่า Supabase ก่อนจึงจะใช้ข้อมูลจริงจากฐานข้อมูลได้
-- หน้าแรกและแดชบอร์ดอ่านจำนวนรายงานจากฐานข้อมูลจริง; ค่าเฉลี่ยเวลาปิดงานจะแสดงเมื่อมีบันทึกการเปลี่ยนสถานะเป็น "แก้ไขแล้ว"
-- การเปลี่ยนรหัสผ่านทำได้จากหน้าโปรไฟล์ โดยต้องยืนยันรหัสผ่านปัจจุบัน
+```powershell
+npm run dev
+```
 
-## ตั้งค่า Supabase Storage สำหรับรูปภาพ
+Backend จะรันที่ `http://localhost:4000`
 
-1. ใน Supabase ไปที่ **Storage → New bucket** แล้วสร้าง bucket ชื่อ `issue-images`
-2. เปิด **Public bucket** เพื่อให้รูปที่แนบกับรายงานแสดงต่อผู้ใช้ได้ และกำหนดขนาดไฟล์สูงสุด `5 MB` กับ MIME types `image/jpeg`, `image/png`, `image/webp`
-3. เพิ่ม `SUPABASE_URL` และ `SUPABASE_SERVICE_ROLE_KEY` ใน environment ของ Backend เท่านั้น ห้ามนำ service role key ไปใส่ใน Frontend
-4. เพิ่ม `VITE_SUPABASE_URL` และ `VITE_SUPABASE_PUBLISHABLE_KEY` ใน `frontend/.env` สำหรับ local development
+- Health check: `http://localhost:4000/api/health`
 
-ระบบจะขอ signed upload URL จาก Backend แล้วอัปโหลดไฟล์จากเบราว์เซอร์ตรงไป Supabase Storage จึงไม่เก็บไฟล์ไว้บน filesystem ชั่วคราวของ Vercel
+### 4. ติดตั้งและรัน Frontend
 
-## Deploy บน Vercel (โปรเจกต์เดียว)
+เปิด terminal อีกหน้าต่างที่ root ของโปรเจกต์:
 
-1. Import repository นี้บน Vercel โดยเลือก repository root เป็น Root Directory (ไม่เลือก `frontend/` หรือ `backend/`)
-2. ใน **Project Settings → Environment Variables** เพิ่มค่าต่อไปนี้สำหรับ Production และ Preview:
-   - `DATABASE_URL` — Supabase connection string แบบ pooled
-   - `DIRECT_URL` — Supabase direct connection string สำหรับ Prisma migrations
-   - `JWT_SECRET` — secret แบบสุ่มที่คาดเดายาก
-   - `SUPABASE_URL` — Supabase project URL
-   - `SUPABASE_SECRET_KEY` — เก็บเป็น server-side secret เท่านั้น
-   - `SUPABASE_PUBLISHABLE_KEY` — public key สำหรับ build ของ Frontend
-3. สร้าง bucket `issue-images` ตามขั้นตอนด้านบน
-4. กด Deploy ได้เลย โดย `vercel.json` จะติดตั้ง dependencies ของทั้งสองส่วน, สร้าง Prisma Client, build frontend และ route `/api/*` ไปยัง Express Function
-5. ก่อนใช้งานครั้งแรก ให้รัน migration จากเครื่องที่ตั้งค่า `DIRECT_URL` แล้ว:
+```powershell
+cd frontend
+npm install
+```
 
-   ```bash
-   npm --prefix backend run db:deploy
-   ```
+สร้างไฟล์ `frontend/.env` สำหรับพัฒนาในเครื่อง:
 
-Vercel จะให้บริการ frontend และ API บนโดเมนเดียวกัน จึงไม่ต้องตั้ง `VITE_API_URL` หรือ `FRONTEND_URL` บน Vercel สำหรับ local development ยังคงตั้ง `frontend/.env` เป็น `VITE_API_URL=http://localhost:4000/api` ได้ตามเดิม
+```env
+VITE_API_URL=http://localhost:4000/api
+```
+
+เพื่ออัปโหลดรูปภาพโดยตรงไป Supabase Storage ให้สร้าง `frontend/.env.local`:
+
+```env
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+```
+
+จากนั้นรัน:
+
+```powershell
+npm run dev
+```
+
+Frontend จะรันที่ `http://localhost:5173`
+
+## บัญชีตัวอย่าง
+
+เมื่อตั้ง `SEED_DEMO_DATA=true` และรัน seed ระบบจะสร้างบัญชี:
+
+| บทบาท | Email | Password |
+| --- | --- | --- |
+| Citizen | citizen@fixmycommunity.test | Password123! |
+| Staff | staff@fixmycommunity.test | Password123! |
+| Admin | admin@fixmycommunity.test | Password123! |
+
+บัญชีตัวอย่างควรใช้เฉพาะ development เท่านั้น
+
+## คำสั่งที่มี
+
+### Backend
+
+```bash
+npm --prefix backend run dev
+npm --prefix backend run build
+npm --prefix backend run db:generate
+npm --prefix backend run db:migrate
+npm --prefix backend run db:deploy
+npm --prefix backend run db:seed
+npm --prefix backend run db:studio
+```
+
+### Frontend
+
+```bash
+npm --prefix frontend run dev
+npm --prefix frontend run build
+npm --prefix frontend run preview
+```
+
+## Deploy บน Vercel
+
+1. Import repository บน Vercel
+2. ให้ Root Directory เป็น root ของ repository ไม่เลือก `frontend/` หรือ `backend/`
+3. เพิ่ม Environment Variables สำหรับ Production และ Preview:
+
+| ตัวแปร | ใช้สำหรับ |
+| --- | --- |
+| `DATABASE_URL` | Prisma และ pooled PostgreSQL connection |
+| `DIRECT_URL` | Prisma migration |
+| `JWT_SECRET` | ลงชื่อและตรวจสอบ JWT |
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SECRET_KEY` | Server-side Supabase secret |
+| `SUPABASE_PUBLISHABLE_KEY` | Public key สำหรับ build ของ Frontend |
+
+4. สร้าง bucket `issue-images` และตั้งค่า Storage policy
+5. Deploy โดยใช้ `vercel.json`
+
+ก่อน deploy ครั้งแรก ให้รัน migration:
+
+```powershell
+npm --prefix backend run db:deploy
+```
+
+Vercel จะ build Frontend และ route คำขอ `/api/*` ไปยัง Express API บนโดเมนเดียวกัน จึงไม่จำเป็นต้องตั้ง `VITE_API_URL` สำหรับ production
